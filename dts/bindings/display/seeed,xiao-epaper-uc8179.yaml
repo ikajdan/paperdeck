@@ -1,0 +1,24 @@
+description: Seeed XIAO 7.5 inch UC8179 ePaper panel control pins
+
+compatible: "seeed,xiao-epaper-uc8179"
+
+properties:
+  cs-gpios:
+    type: phandle-array
+    required: true
+    description: Display chip-select GPIO.
+
+  dc-gpios:
+    type: phandle-array
+    required: true
+    description: Display data/command GPIO.
+
+  reset-gpios:
+    type: phandle-array
+    required: true
+    description: Display reset GPIO.
+
+  busy-gpios:
+    type: phandle-array
+    required: true
+    description: Display busy GPIO.

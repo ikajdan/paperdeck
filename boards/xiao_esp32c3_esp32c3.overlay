@@ -1,0 +1,18 @@
+/ {
+	aliases {
+		epaper-spi = &spi2;
+	};
+
+	epaper0: epaper {
+		compatible = "seeed,xiao-epaper-uc8179";
+		cs-gpios = <&gpio0 3 GPIO_ACTIVE_LOW>;
+		dc-gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpio0 2 GPIO_ACTIVE_LOW>;
+		busy-gpios = <&gpio0 4 GPIO_ACTIVE_LOW>;
+		status = "okay";
+	};
+};
+
+&spi2 {
+	status = "okay";
+};

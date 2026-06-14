@@ -31,6 +31,7 @@ LOG_MODULE_REGISTER(epaper_uc8179, LOG_LEVEL_INF);
 #define UC8179_CMD_LUT_KW 0x22
 #define UC8179_CMD_LUT_WK 0x23
 #define UC8179_CMD_LUT_KK 0x24
+#define UC8179_CMD_LUT_BD 0x25
 #define UC8179_CMD_PLL_CONTROL 0x30
 #define UC8179_CMD_DUSPI2 0x52
 #define UC8179_CMD_TEMPERATURE_SENSOR_ENABLE 0x41
@@ -47,6 +48,7 @@ LOG_MODULE_REGISTER(epaper_uc8179, LOG_LEVEL_INF);
 
 #define UC8179_PANEL_FULL 0x1f
 #define UC8179_PANEL_FAST_LUT 0x3f
+#define UC8179_LUT_BYTES 42U
 #define UC8179_GRAY4_PIXELS_PER_BYTE 2U
 #define UC8179_GRAY4_PIXELS_PER_OUTPUT_BYTE 8U
 #define UC8179_SLEEP_CHECK_CODE 0xa5
@@ -128,6 +130,18 @@ static const uint8_t lut_kk_gray[] = {
 	0x50, 0x02, 0x02, 0x0a, 0x0a, 0x01, 0x10, 0x0a, 0x11, 0x06, 0x07, 0x01,
 	0x10, 0x02, 0x01, 0x02, 0x01, 0x01,
 };
+
+/*
+ * GxEPD2_750_GDEY075T7 custom partial LUTs. These are intentionally opt-in:
+ * newer panels normally use the OTP/forced-temperature fast partial path first,
+ * while earlier batches can be tested with these register LUTs for ghosting.
+ */
+static const uint8_t lut_partial_vcom[] = { 0x00, 30, 5, 30, 5, 1 };
+static const uint8_t lut_partial_ww[] = { 0x00, 30, 5, 30, 5, 1 };
+static const uint8_t lut_partial_kw[] = { 0x5a, 30, 5, 30, 5, 1 };
+static const uint8_t lut_partial_wk[] = { 0x84, 30, 5, 30, 5, 1 };
+static const uint8_t lut_partial_kk[] = { 0x00, 30, 5, 30, 5, 1 };
+static const uint8_t lut_partial_bd[] = { 0x00, 30, 5, 30, 5, 1 };
 
 static const struct gpio_dt_spec cs = GPIO_DT_SPEC_GET(EPD_NODE, cs_gpios);
 static const struct gpio_dt_spec dc = GPIO_DT_SPEC_GET(EPD_NODE, dc_gpios);
@@ -271,6 +285,26 @@ static int write_command_data(uint8_t command, const uint8_t *data, size_t len)
 	}
 
 	return write_data_buffer(data, len);
+}
+
+static int write_padded_command_data(uint8_t command, const uint8_t *data,
+				     size_t len, size_t padded_len)
+{
+	int ret;
+	uint8_t padded[UC8179_LUT_BYTES] = {0};
+
+	if (data == NULL || len > padded_len || padded_len > sizeof(padded)) {
+		return -EINVAL;
+	}
+
+	memcpy(padded, data, len);
+
+	ret = write_command(command);
+	if (ret != 0) {
+		return ret;
+	}
+
+	return write_data_buffer(padded, padded_len);
 }
 
 static int wait_while_busy(const char *operation, k_timeout_t timeout)
@@ -439,6 +473,49 @@ static int write_gray_luts(void)
 	return ret;
 }
 
+static int write_partial_luts(void)
+{
+	int ret;
+
+	ret = write_padded_command_data(UC8179_CMD_LUT_VCOM, lut_partial_vcom,
+					sizeof(lut_partial_vcom), UC8179_LUT_BYTES);
+	ret |= write_padded_command_data(UC8179_CMD_LUT_WW, lut_partial_ww,
+					 sizeof(lut_partial_ww), UC8179_LUT_BYTES);
+	ret |= write_padded_command_data(UC8179_CMD_LUT_KW, lut_partial_kw,
+					 sizeof(lut_partial_kw), UC8179_LUT_BYTES);
+	ret |= write_padded_command_data(UC8179_CMD_LUT_WK, lut_partial_wk,
+					 sizeof(lut_partial_wk), UC8179_LUT_BYTES);
+	ret |= write_padded_command_data(UC8179_CMD_LUT_KK, lut_partial_kk,
+					 sizeof(lut_partial_kk), UC8179_LUT_BYTES);
+	ret |= write_padded_command_data(UC8179_CMD_LUT_BD, lut_partial_bd,
+					 sizeof(lut_partial_bd), UC8179_LUT_BYTES);
+
+	return ret;
+}
+
+static int write_partial_lut_init_sequence(void)
+{
+	int ret = write_base_init_sequence();
+
+	if (ret != 0) {
+		return ret;
+	}
+
+	ret = write_command(UC8179_CMD_PANEL_SETTING);
+	ret |= write_data(UC8179_PANEL_FAST_LUT);
+
+	ret |= write_command(UC8179_CMD_VCOM_DC);
+	ret |= write_data(0x30);
+
+	ret |= write_command(UC8179_CMD_VCOM_DATA_INTERVAL);
+	ret |= write_data(0x39);
+	ret |= write_data(0x07);
+
+	ret |= write_partial_luts();
+
+	return ret;
+}
+
 static int write_fast_init_sequence(void)
 {
 	int ret;
@@ -535,6 +612,8 @@ static int init_with_mode(enum epaper_uc8179_refresh_mode mode)
 
 	if (mode == EPAPER_UC8179_REFRESH_FAST) {
 		ret = write_fast_init_sequence();
+	} else if (mode == EPAPER_UC8179_REFRESH_PARTIAL_LUT) {
+		ret = write_partial_lut_init_sequence();
 	} else if (mode == EPAPER_UC8179_REFRESH_GRAY4) {
 		ret = write_gray4_init_sequence();
 	} else {
@@ -860,6 +939,7 @@ int epaper_uc8179_init_gray4(void)
 int epaper_uc8179_wake(void)
 {
 	if (refresh_mode == EPAPER_UC8179_REFRESH_FAST ||
+	    refresh_mode == EPAPER_UC8179_REFRESH_PARTIAL_LUT ||
 	    refresh_mode == EPAPER_UC8179_REFRESH_GRAY4) {
 		return init_with_mode(refresh_mode);
 	}
@@ -877,6 +957,7 @@ int epaper_uc8179_set_refresh_mode(enum epaper_uc8179_refresh_mode mode)
 	if (mode != EPAPER_UC8179_REFRESH_FULL &&
 	    mode != EPAPER_UC8179_REFRESH_FAST &&
 	    mode != EPAPER_UC8179_REFRESH_PARTIAL &&
+	    mode != EPAPER_UC8179_REFRESH_PARTIAL_LUT &&
 	    mode != EPAPER_UC8179_REFRESH_GRAY4) {
 		return -EINVAL;
 	}
@@ -1169,7 +1250,8 @@ int epaper_uc8179_refresh(void)
 
 	if (refresh_mode == EPAPER_UC8179_REFRESH_FULL) {
 		ret = use_internal_temperature_sensor();
-	} else if (refresh_mode != EPAPER_UC8179_REFRESH_GRAY4) {
+	} else if (refresh_mode == EPAPER_UC8179_REFRESH_FAST ||
+		   refresh_mode == EPAPER_UC8179_REFRESH_PARTIAL) {
 		ret = force_temperature(0x5a);
 	} else {
 		ret = 0;
@@ -1197,6 +1279,13 @@ int epaper_uc8179_refresh_window(uint16_t x, uint16_t y, uint16_t w, uint16_t h)
 	ret = ensure_ready();
 	if (ret != 0) {
 		return ret;
+	}
+
+	if (refresh_mode == EPAPER_UC8179_REFRESH_PARTIAL) {
+		ret = force_temperature(0x6e);
+		if (ret != 0) {
+			return ret;
+		}
 	}
 
 	ret = begin_partial_window(x, y, w, h);

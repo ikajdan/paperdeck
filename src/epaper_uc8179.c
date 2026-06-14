@@ -32,6 +32,7 @@ LOG_MODULE_REGISTER(epaper_uc8179, LOG_LEVEL_INF);
 #define UC8179_CMD_LUT_WK 0x23
 #define UC8179_CMD_LUT_KK 0x24
 #define UC8179_CMD_PLL_CONTROL 0x30
+#define UC8179_CMD_DUSPI2 0x52
 #define UC8179_CMD_TEMPERATURE_SENSOR_ENABLE 0x41
 #define UC8179_CMD_VCOM_DATA_INTERVAL 0x50
 #define UC8179_CMD_TCON_SETTING 0x60
@@ -46,6 +47,8 @@ LOG_MODULE_REGISTER(epaper_uc8179, LOG_LEVEL_INF);
 
 #define UC8179_PANEL_FULL 0x1f
 #define UC8179_PANEL_FAST_LUT 0x3f
+#define UC8179_GRAY4_PIXELS_PER_BYTE 2U
+#define UC8179_GRAY4_PIXELS_PER_OUTPUT_BYTE 8U
 #define UC8179_SLEEP_CHECK_CODE 0xa5
 
 #define EPD_RESET_TIMEOUT K_SECONDS(5)
@@ -89,6 +92,41 @@ static const uint8_t lut_kk[] = {
 	0x40, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+
+static const uint8_t lut_vcom_gray[] = {
+	0x00, 0x00, 0x06, 0x08, 0x07, 0x01, 0x00, 0x06, 0x0a, 0x0b, 0x0a, 0x01,
+	0x00, 0x03, 0x03, 0x00, 0x00, 0x03, 0x00, 0x05, 0x09, 0x06, 0x06, 0x01,
+	0x00, 0x02, 0x02, 0x0a, 0x0a, 0x01, 0x00, 0x0a, 0x11, 0x06, 0x07, 0x01,
+	0x00, 0x02, 0x01, 0x02, 0x01, 0x01,
+};
+
+static const uint8_t lut_ww_gray[] = {
+	0x15, 0x00, 0x06, 0x08, 0x07, 0x01, 0x54, 0x06, 0x0a, 0x0b, 0x0a, 0x01,
+	0x90, 0x03, 0x03, 0x00, 0x00, 0x03, 0x2a, 0x05, 0x09, 0x06, 0x06, 0x01,
+	0xaa, 0x02, 0x02, 0x0a, 0x0a, 0x01, 0x00, 0x0a, 0x11, 0x06, 0x07, 0x01,
+	0x28, 0x02, 0x01, 0x02, 0x01, 0x01,
+};
+
+static const uint8_t lut_kw_gray[] = {
+	0x2a, 0x00, 0x06, 0x08, 0x07, 0x01, 0x59, 0x06, 0x0a, 0x0b, 0x0a, 0x01,
+	0x90, 0x03, 0x03, 0x00, 0x00, 0x03, 0x5a, 0x05, 0x09, 0x06, 0x06, 0x01,
+	0xa8, 0x02, 0x02, 0x0a, 0x0a, 0x01, 0x45, 0x0a, 0x11, 0x06, 0x07, 0x01,
+	0xa8, 0x02, 0x01, 0x02, 0x01, 0x01,
+};
+
+static const uint8_t lut_wk_gray[] = {
+	0x16, 0x00, 0x06, 0x08, 0x07, 0x01, 0xa0, 0x06, 0x0a, 0x0b, 0x0a, 0x01,
+	0x90, 0x03, 0x03, 0x00, 0x00, 0x03, 0x99, 0x05, 0x09, 0x06, 0x06, 0x01,
+	0xa0, 0x02, 0x02, 0x0a, 0x0a, 0x01, 0x40, 0x0a, 0x11, 0x06, 0x07, 0x01,
+	0x20, 0x02, 0x01, 0x02, 0x01, 0x01,
+};
+
+static const uint8_t lut_kk_gray[] = {
+	0x26, 0x00, 0x06, 0x08, 0x07, 0x01, 0x6a, 0x06, 0x0a, 0x0b, 0x0a, 0x01,
+	0x90, 0x03, 0x03, 0x00, 0x00, 0x03, 0x65, 0x05, 0x09, 0x06, 0x06, 0x01,
+	0x50, 0x02, 0x02, 0x0a, 0x0a, 0x01, 0x10, 0x0a, 0x11, 0x06, 0x07, 0x01,
+	0x10, 0x02, 0x01, 0x02, 0x01, 0x01,
 };
 
 static const struct gpio_dt_spec cs = GPIO_DT_SPEC_GET(EPD_NODE, cs_gpios);
@@ -388,6 +426,19 @@ static int write_fast_luts(void)
 	return ret;
 }
 
+static int write_gray_luts(void)
+{
+	int ret;
+
+	ret = write_command_data(UC8179_CMD_LUT_VCOM, lut_vcom_gray, sizeof(lut_vcom_gray));
+	ret |= write_command_data(UC8179_CMD_LUT_WW, lut_ww_gray, sizeof(lut_ww_gray));
+	ret |= write_command_data(UC8179_CMD_LUT_KW, lut_kw_gray, sizeof(lut_kw_gray));
+	ret |= write_command_data(UC8179_CMD_LUT_WK, lut_wk_gray, sizeof(lut_wk_gray));
+	ret |= write_command_data(UC8179_CMD_LUT_KK, lut_kk_gray, sizeof(lut_kk_gray));
+
+	return ret;
+}
+
 static int write_fast_init_sequence(void)
 {
 	int ret;
@@ -425,6 +476,49 @@ static int write_fast_init_sequence(void)
 	return ret;
 }
 
+static int write_gray4_init_sequence(void)
+{
+	int ret;
+
+	ret = write_command(UC8179_CMD_POWER_SETTING);
+	ret |= write_data(0x07);
+	ret |= write_data(0x17);
+	ret |= write_data(0x3f);
+	ret |= write_data(0x3f);
+	ret |= write_data(0x07);
+
+	ret |= write_command(UC8179_CMD_PLL_CONTROL);
+	ret |= write_data(0x06);
+
+	ret |= write_command(UC8179_CMD_VCOM_DC);
+	ret |= write_data(0x12);
+
+	ret |= write_command(UC8179_CMD_BOOSTER_SOFT_START);
+	ret |= write_data(0x27);
+	ret |= write_data(0x27);
+	ret |= write_data(0x28);
+	ret |= write_data(0x17);
+
+	ret |= write_command(UC8179_CMD_PANEL_SETTING);
+	ret |= write_data(UC8179_PANEL_FAST_LUT);
+
+	ret |= write_command(UC8179_CMD_POWER_SAVING);
+	ret |= write_data(0x88);
+
+	ret |= write_command(UC8179_CMD_VCOM_DATA_INTERVAL);
+	ret |= write_data(0x10);
+	ret |= write_data(0x07);
+
+	ret |= write_command(UC8179_CMD_DUSPI2);
+	ret |= write_data(0x00);
+
+	ret |= write_resolution();
+
+	ret |= write_gray_luts();
+
+	return ret;
+}
+
 static int init_with_mode(enum epaper_uc8179_refresh_mode mode)
 {
 	int ret = configure_bus();
@@ -441,6 +535,8 @@ static int init_with_mode(enum epaper_uc8179_refresh_mode mode)
 
 	if (mode == EPAPER_UC8179_REFRESH_FAST) {
 		ret = write_fast_init_sequence();
+	} else if (mode == EPAPER_UC8179_REFRESH_GRAY4) {
+		ret = write_gray4_init_sequence();
 	} else {
 		ret = write_base_init_sequence();
 	}
@@ -614,6 +710,138 @@ static int write_window_from_full_framebuffer(uint8_t command, uint16_t x, uint1
 	return 0;
 }
 
+static uint8_t gray4_pixel(const uint8_t *framebuffer, size_t pixel)
+{
+	uint8_t packed = framebuffer[pixel / UC8179_GRAY4_PIXELS_PER_BYTE];
+
+	if ((pixel % UC8179_GRAY4_PIXELS_PER_BYTE) == 0U) {
+		return (packed >> 4) & 0x03U;
+	}
+
+	return packed & 0x03U;
+}
+
+static uint8_t pack_gray4_plane_byte(const uint8_t *framebuffer, size_t byte_index,
+				     uint8_t bit_shift)
+{
+	size_t pixel = byte_index * UC8179_GRAY4_PIXELS_PER_OUTPUT_BYTE;
+	uint8_t out = 0U;
+
+	for (uint8_t bit = 0U; bit < UC8179_GRAY4_PIXELS_PER_OUTPUT_BYTE; bit++) {
+		uint8_t gray = gray4_pixel(framebuffer, pixel + bit);
+
+		out |= ((gray >> bit_shift) & 0x01U) << (7U - bit);
+	}
+
+	return out;
+}
+
+static int write_gray4_plane_command(uint8_t command, const uint8_t *framebuffer,
+				     uint8_t bit_shift)
+{
+	int ret;
+	uint8_t chunk[EPD_SOLID_CHUNK_SIZE];
+	size_t written = 0U;
+
+	ret = write_command(command);
+	if (ret != 0) {
+		return ret;
+	}
+
+	gpio_out(&dc, 1);
+	gpio_out(&cs, 1);
+
+	while (written < EPAPER_UC8179_BUFFER_SIZE) {
+		size_t chunk_len = MIN(sizeof(chunk), EPAPER_UC8179_BUFFER_SIZE - written);
+
+		for (size_t i = 0; i < chunk_len; i++) {
+			chunk[i] = pack_gray4_plane_byte(framebuffer, written + i, bit_shift);
+		}
+
+		const struct spi_buf tx_buf = {
+			.buf = chunk,
+			.len = chunk_len,
+		};
+		const struct spi_buf_set tx = {
+			.buffers = &tx_buf,
+			.count = 1,
+		};
+
+		ret = spi_write(spi_dev, &spi_cfg, &tx);
+		if (ret != 0) {
+			gpio_out(&cs, 0);
+			return ret;
+		}
+		written += chunk_len;
+	}
+
+	gpio_out(&cs, 0);
+
+	return 0;
+}
+
+static uint8_t pack_gray4_mono_plane_byte(uint8_t mono_byte, uint8_t black_gray,
+					  uint8_t white_gray, uint8_t bit_shift)
+{
+	uint8_t out = 0U;
+
+	for (uint8_t bit = 0U; bit < 8U; bit++) {
+		uint8_t mask = BIT(7U - bit);
+		uint8_t gray = (mono_byte & mask) != 0U ? white_gray : black_gray;
+
+		out |= ((gray >> bit_shift) & 0x01U) << (7U - bit);
+	}
+
+	return out;
+}
+
+static int write_gray4_mono_plane_command(uint8_t command, const uint8_t *framebuffer,
+					  uint8_t black_gray, uint8_t white_gray,
+					  uint8_t bit_shift)
+{
+	int ret;
+	uint8_t chunk[EPD_SOLID_CHUNK_SIZE];
+	size_t written = 0U;
+
+	ret = write_command(command);
+	if (ret != 0) {
+		return ret;
+	}
+
+	gpio_out(&dc, 1);
+	gpio_out(&cs, 1);
+
+	while (written < EPAPER_UC8179_BUFFER_SIZE) {
+		size_t chunk_len = MIN(sizeof(chunk), EPAPER_UC8179_BUFFER_SIZE - written);
+
+		for (size_t i = 0; i < chunk_len; i++) {
+			chunk[i] = pack_gray4_mono_plane_byte(framebuffer[written + i],
+							      black_gray, white_gray,
+							      bit_shift);
+		}
+
+		const struct spi_buf tx_buf = {
+			.buf = chunk,
+			.len = chunk_len,
+		};
+		const struct spi_buf_set tx = {
+			.buffers = &tx_buf,
+			.count = 1,
+		};
+
+		ret = spi_write(spi_dev, &spi_cfg, &tx);
+		if (ret != 0) {
+			gpio_out(&cs, 0);
+			return ret;
+		}
+		written += chunk_len;
+	}
+
+	gpio_out(&cs, 0);
+
+	return 0;
+}
+
 int epaper_uc8179_init(void)
 {
 	return init_with_mode(EPAPER_UC8179_REFRESH_FULL);
@@ -624,10 +852,19 @@ int epaper_uc8179_init_fast(void)
 	return init_with_mode(EPAPER_UC8179_REFRESH_FAST);
 }
 
+int epaper_uc8179_init_gray4(void)
+{
+	return init_with_mode(EPAPER_UC8179_REFRESH_GRAY4);
+}
+
 int epaper_uc8179_wake(void)
 {
-	return init_with_mode(refresh_mode == EPAPER_UC8179_REFRESH_FAST ?
-			      EPAPER_UC8179_REFRESH_FAST : EPAPER_UC8179_REFRESH_FULL);
+	if (refresh_mode == EPAPER_UC8179_REFRESH_FAST ||
+	    refresh_mode == EPAPER_UC8179_REFRESH_GRAY4) {
+		return init_with_mode(refresh_mode);
+	}
+
+	return init_with_mode(EPAPER_UC8179_REFRESH_FULL);
 }
 
 enum epaper_uc8179_state epaper_uc8179_get_state(void)
@@ -639,7 +876,8 @@ int epaper_uc8179_set_refresh_mode(enum epaper_uc8179_refresh_mode mode)
 {
 	if (mode != EPAPER_UC8179_REFRESH_FULL &&
 	    mode != EPAPER_UC8179_REFRESH_FAST &&
-	    mode != EPAPER_UC8179_REFRESH_PARTIAL) {
+	    mode != EPAPER_UC8179_REFRESH_PARTIAL &&
+	    mode != EPAPER_UC8179_REFRESH_GRAY4) {
 		return -EINVAL;
 	}
 
@@ -720,6 +958,78 @@ int epaper_uc8179_write_framebuffer(const uint8_t *framebuffer, size_t len)
 	}
 
 	return epaper_uc8179_write_current(framebuffer, len);
+}
+
+int epaper_uc8179_write_gray4_framebuffer(const uint8_t *framebuffer, size_t len)
+{
+	int ret;
+
+	if (framebuffer == NULL || len != EPAPER_UC8179_GRAY4_BUFFER_SIZE) {
+		return -EINVAL;
+	}
+
+	if (refresh_mode != EPAPER_UC8179_REFRESH_GRAY4) {
+		ret = epaper_uc8179_init_gray4();
+	} else {
+		ret = ensure_ready();
+	}
+	if (ret != 0) {
+		return ret;
+	}
+
+	ret = write_gray4_plane_command(UC8179_CMD_DATA_START_PREVIOUS, framebuffer, 0U);
+	if (ret != 0) {
+		return ret;
+	}
+
+	return write_gray4_plane_command(UC8179_CMD_DATA_START_CURRENT, framebuffer, 1U);
+}
+
+int epaper_uc8179_draw_gray4_framebuffer(const uint8_t *framebuffer, size_t len)
+{
+	int ret = epaper_uc8179_write_gray4_framebuffer(framebuffer, len);
+
+	if (ret != 0) {
+		return ret;
+	}
+
+	return epaper_uc8179_refresh();
+}
+
+int epaper_uc8179_draw_gray4_from_mono_framebuffer(const uint8_t *framebuffer,
+						   size_t len,
+						   uint8_t black_gray,
+						   uint8_t white_gray)
+{
+	int ret;
+
+	if (framebuffer == NULL || len != EPAPER_UC8179_BUFFER_SIZE ||
+	    black_gray > 3U || white_gray > 3U) {
+		return -EINVAL;
+	}
+
+	if (refresh_mode != EPAPER_UC8179_REFRESH_GRAY4) {
+		ret = epaper_uc8179_init_gray4();
+	} else {
+		ret = ensure_ready();
+	}
+	if (ret != 0) {
+		return ret;
+	}
+
+	ret = write_gray4_mono_plane_command(UC8179_CMD_DATA_START_PREVIOUS, framebuffer,
+					     black_gray, white_gray, 0U);
+	if (ret != 0) {
+		return ret;
+	}
+
+	ret = write_gray4_mono_plane_command(UC8179_CMD_DATA_START_CURRENT, framebuffer,
+					     black_gray, white_gray, 1U);
+	if (ret != 0) {
+		return ret;
+	}
+
+	return epaper_uc8179_refresh();
 }
 
 int epaper_uc8179_write_window(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
@@ -859,8 +1169,10 @@ int epaper_uc8179_refresh(void)
 
 	if (refresh_mode == EPAPER_UC8179_REFRESH_FULL) {
 		ret = use_internal_temperature_sensor();
-	} else {
+	} else if (refresh_mode != EPAPER_UC8179_REFRESH_GRAY4) {
 		ret = force_temperature(0x5a);
+	} else {
+		ret = 0;
 	}
 	if (ret != 0) {
 		return ret;

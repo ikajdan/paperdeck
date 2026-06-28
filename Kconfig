@@ -1,0 +1,117 @@
+source "Kconfig.zephyr"
+
+menu "Paperdeck"
+
+comment "Wi-Fi"
+
+config PAPERDECK_WIFI_SSID
+	string "Wi-Fi SSID"
+	default ""
+	help
+	  Wi-Fi network name used by the dashboard.
+	  Must be set.
+
+config PAPERDECK_WIFI_PSK
+	string "Wi-Fi password"
+	default ""
+	help
+	  WPA/WPA2 personal password for the configured Wi-Fi network.
+	  Leave empty for an open network.
+
+comment "Home Assistant connection"
+
+config PAPERDECK_HA_HOST
+	string "Home Assistant host"
+	default "homeassistant.local"
+	help
+	  Hostname or IPv4 address of the Home Assistant instance.
+	  Do not include the scheme or port.
+
+config PAPERDECK_HA_PORT
+	int "Home Assistant port"
+	default 443
+	help
+	  TCP port used to connect to the Home Assistant REST API.
+
+config PAPERDECK_HA_HTTPS
+	bool "Use HTTPS for Home Assistant"
+	default y
+	help
+	  Use HTTPS when connecting to the Home Assistant REST API.
+	  Certificate verification is disabled by the current client implementation.
+
+config PAPERDECK_HA_TOKEN
+	string "Home Assistant long-lived access token"
+	default ""
+	help
+	  Long-lived access token used for Home Assistant REST API requests.
+	  Must be set.
+
+comment "Home Assistant data"
+
+config PAPERDECK_HA_FETCH_INTERVAL_SECONDS
+	int "Home Assistant fetch interval in seconds"
+	default 3600
+	range 1 86400
+	help
+	  Number of seconds between repeated Home Assistant fetch cycles.
+	  Values below one second are not allowed.
+
+config PAPERDECK_ERROR_RETRY_INTERVAL_SECONDS
+	int "Error retry interval in seconds"
+	default 10
+	range 1 86400
+	help
+	  Number of seconds between dashboard retry attempts and before the next
+	  wakeup after a dashboard error.
+	  This is used when Wi-Fi, Home Assistant, parsing, or display errors
+	  prevent one or more dashboard sections from updating normally.
+
+config PAPERDECK_ERROR_RETRY_COUNT
+	int "Error retry count before display update"
+	default 5
+	range 0 10
+	help
+	  Number of retries after the first failed fetch attempt. When this many
+	  retries also fail, the dashboard is updated with an error state. Set to
+	  0 to retry forever.
+
+config PAPERDECK_HA_CALENDAR_ENTITY
+	string "Home Assistant calendar entity/entities"
+	default "calendar.personal"
+	help
+	  Comma-separated Home Assistant calendar entity_id list.
+	  Each entity is fetched from /api/calendars/<entity_id>.
+	  Events from all configured calendars are merged, sorted, and shown on
+	  the dashboard without calendar-specific UI labels.
+
+config PAPERDECK_HA_CALENDAR_LOOKAHEAD_DAYS
+	int "Home Assistant calendar lookahead in days"
+	default 30
+	range 1 366
+	help
+	  Number of future days fetched from configured Home Assistant calendars.
+	  The dashboard still shows only the earliest entries that fit on screen.
+
+config PAPERDECK_HA_DATE_TIME_ENTITY
+	string "Home Assistant date/time entity"
+	default "sensor.date_time"
+	help
+	  Entity ID fetched from /api/states/<entity_id> for the current date.
+	  The state value is shown on the dashboard.
+
+config PAPERDECK_HA_NAMEDAYS_ENTITY
+	string "Home Assistant namedays entity"
+	default "sensor.namedays_today"
+	help
+	  Entity ID fetched from /api/states/<entity_id> for today's namedays.
+	  The state value is shown on the dashboard.
+
+config PAPERDECK_HA_WEATHER_ENTITY
+	string "Home Assistant weather entity"
+	default "weather.home_weather_daily"
+	help
+	  Weather entity ID fetched from /api/states/<entity_id>.
+	  Forecast data from this entity is shown on the dashboard.
+
+endmenu

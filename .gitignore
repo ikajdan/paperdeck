@@ -1,1 +1,2 @@
-build/
+/build/
+/prj.local.conf

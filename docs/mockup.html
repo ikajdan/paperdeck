@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paperdeck Dashboard Mockup</title>
+  <style>
+    @font-face {
+      font-family: "Paperdeck ModeNine";
+      src: url("../fonts/ModeNine.ttf") format("truetype");
+      font-weight: 900;
+      font-style: normal;
+    }
+
+    :root {
+      --paper-w: 800px;
+      --paper-h: 480px;
+      --ink: #111;
+      --paper: #f8f8f3;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #d8d8d0;
+      color: var(--ink);
+      font-family: "Paperdeck ModeNine", monospace;
+      font-weight: 900;
+    }
+
+    .paper {
+      position: relative;
+      width: var(--paper-w);
+      height: var(--paper-h);
+      overflow: hidden;
+      background: var(--paper);
+      border: 1px solid #aaa;
+    }
+
+    .section {
+      position: absolute;
+      border: 3px solid var(--ink);
+    }
+
+    .section-title {
+      position: absolute;
+      left: -3px;
+      top: -3px;
+      width: calc(100% + 6px);
+      height: 34px;
+      display: flex;
+      align-items: center;
+      padding-left: 17px;
+      background: var(--ink);
+      color: var(--paper);
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .today {
+      left: 24px;
+      top: 24px;
+      width: 356px;
+      height: 210px;
+    }
+
+    .forecast {
+      left: 24px;
+      top: 258px;
+      width: 356px;
+      height: 198px;
+    }
+
+    .calendar {
+      left: 404px;
+      top: 24px;
+      width: 372px;
+      height: 432px;
+    }
+
+    .txt {
+      position: absolute;
+      margin: 0;
+      color: var(--ink);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+
+    .scale-1 { font-size: 14px; }
+    .scale-2 { font-size: 24px; }
+    .scale-3 { font-size: 24px; }
+    .scale-4 { font-size: 24px; }
+    .scale-5 { font-size: 38px; }
+
+    .weather-icon {
+      position: absolute;
+      left: 152px;
+      top: 115px;
+      width: 48px;
+      height: 48px;
+      filter: brightness(0);
+    }
+
+    .weekday {
+      left: 20px;
+      top: 46px;
+      width: 205px;
+    }
+
+    .date {
+      left: 22px;
+      top: 84px;
+    }
+
+    .temp {
+      left: 22px;
+      top: 126px;
+    }
+
+    .namedays {
+      left: 22px;
+      top: 174px;
+      width: 312px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .forecast-item {
+      position: absolute;
+      top: 48px;
+      width: 98px;
+      height: 140px;
+    }
+
+    .forecast-item + .forecast-item::before {
+      content: "";
+      position: absolute;
+      left: -7px;
+      top: 12px;
+      width: 2px;
+      height: 112px;
+      background: var(--ink);
+    }
+
+    .forecast-item:nth-of-type(2) {
+      left: 14px;
+    }
+
+    .forecast-item:nth-of-type(3) {
+      left: 126px;
+    }
+
+    .forecast-item:nth-of-type(4) {
+      left: 238px;
+    }
+
+    .forecast-period {
+      left: 14px;
+      top: 8px;
+      width: 84px;
+    }
+
+    .forecast-temp {
+      left: 16px;
+      top: 104px;
+      width: 82px;
+    }
+
+    .forecast-icon {
+      position: absolute;
+      left: 25px;
+      top: 44px;
+      width: 48px;
+      height: 48px;
+      filter: brightness(0);
+    }
+
+    .agenda-item {
+      position: absolute;
+      left: 12px;
+      width: 348px;
+      height: 64px;
+    }
+
+    .agenda-item:nth-of-type(2) { top: 58px; }
+    .agenda-item:nth-of-type(3) { top: 150px; }
+    .agenda-item:nth-of-type(4) { top: 242px; }
+    .agenda-item:nth-of-type(5) { top: 334px; }
+
+    .agenda-date {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 76px;
+      height: 61px;
+    }
+
+    .agenda-day {
+      left: 0;
+      top: 0;
+      width: 76px;
+      text-align: center;
+    }
+
+    .agenda-month {
+      left: 0;
+      top: 41px;
+      width: 76px;
+      text-align: center;
+    }
+
+    .agenda-title {
+      left: 96px;
+      top: 3px;
+      width: 224px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .agenda-meta {
+      left: 96px;
+      top: 40px;
+      width: 224px;
+    }
+
+    .agenda-item::before {
+      content: "";
+      position: absolute;
+      left: 78px;
+      top: 0;
+      width: 2px;
+      height: 61px;
+      background: var(--ink);
+    }
+
+    .agenda-title,
+    .agenda-meta {
+      left: 92px;
+      width: 240px;
+    }
+  </style>
+</head>
+<body>
+  <main class="paper" aria-label="Paperdeck dashboard mockup">
+    <section class="section today" aria-label="Today">
+      <div class="section-title">TODAY</div>
+      <img class="weather-icon" src="../icons/cloudy.svg" alt="">
+      <p class="txt scale-5 weekday">WEDNESDAY</p>
+      <p class="txt scale-4 date">27 JUN</p>
+      <p class="txt scale-5 temp">19 °C</p>
+      <p class="txt scale-2 namedays">Mia, Lucas</p>
+    </section>
+
+    <section class="section forecast" aria-label="Forecast">
+      <div class="section-title">FORECAST</div>
+
+      <div class="forecast-item">
+        <p class="txt scale-2 forecast-period">09:00</p>
+        <p class="txt scale-4 forecast-temp">36 °C</p>
+        <img class="forecast-icon" src="../icons/cloudy.svg" alt="">
+      </div>
+
+      <div class="forecast-item">
+        <p class="txt scale-2 forecast-period">15:00</p>
+        <p class="txt scale-4 forecast-temp">39 °C</p>
+        <img class="forecast-icon" src="../icons/sun.svg" alt="">
+      </div>
+
+      <div class="forecast-item">
+        <p class="txt scale-2 forecast-period">21:00</p>
+        <p class="txt scale-4 forecast-temp">30 °C</p>
+        <img class="forecast-icon" src="../icons/moon-star.svg" alt="">
+      </div>
+    </section>
+
+    <section class="section calendar" aria-label="Calendar">
+      <div class="section-title">CALENDAR</div>
+
+      <div class="agenda-item today-entry">
+        <div class="agenda-date">
+          <p class="txt scale-5 agenda-day">27</p>
+          <p class="txt scale-2 agenda-month">JUN</p>
+        </div>
+        <p class="txt scale-4 agenda-title">Morning meeting</p>
+        <p class="txt scale-2 agenda-meta">09:30</p>
+      </div>
+
+      <div class="agenda-item today-entry">
+        <div class="agenda-date">
+          <p class="txt scale-5 agenda-day">27</p>
+          <p class="txt scale-2 agenda-month">JUN</p>
+        </div>
+        <p class="txt scale-4 agenda-title">Lunch appointment</p>
+        <p class="txt scale-2 agenda-meta">14:00</p>
+      </div>
+
+      <div class="agenda-item">
+        <div class="agenda-date">
+          <p class="txt scale-5 agenda-day">28</p>
+          <p class="txt scale-2 agenda-month">JUN</p>
+        </div>
+        <p class="txt scale-4 agenda-title">Bday Alice</p>
+        <p class="txt scale-2 agenda-meta">Whole Day</p>
+      </div>
+
+      <div class="agenda-item">
+        <div class="agenda-date">
+          <p class="txt scale-5 agenda-day">01</p>
+          <p class="txt scale-2 agenda-month">JUL</p>
+        </div>
+        <p class="txt scale-4 agenda-title">Evening reminder</p>
+        <p class="txt scale-2 agenda-meta">18:00</p>
+      </div>
+
+    </section>
+  </main>
+</body>
+</html>

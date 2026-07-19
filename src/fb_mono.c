@@ -144,6 +144,19 @@ static const GFXglyph *glyph_for_char(const GFXfont *font, char c)
 	return &font->glyph[(uint8_t)c - font->first];
 }
 
+static int glyph_advance(const GFXglyph *glyph, char c)
+{
+	if (glyph == NULL) {
+		return 0;
+	}
+
+	if (c == ' ') {
+		return MAX(1, (int)glyph->xAdvance / 2);
+	}
+
+	return glyph->xAdvance;
+}
+
 static bool font_needs_synthetic_bold(const GFXfont *font)
 {
 	return font == &ModeNine9pt7b || font == &ModeNine12pt7b;
@@ -440,7 +453,7 @@ int fb_mono_text_width(const char *text, int scale)
 					   &mark)) {
 			glyph = glyph_for_char(font, base);
 			if (glyph != NULL) {
-				width += glyph->xAdvance;
+				width += glyph_advance(glyph, base);
 			}
 			text += used;
 			continue;
@@ -462,7 +475,7 @@ int fb_mono_text_width(const char *text, int scale)
 		}
 		glyph = glyph_for_char(font, *text);
 		if (glyph != NULL) {
-			width += glyph->xAdvance;
+			width += glyph_advance(glyph, *text);
 		}
 		text++;
 	}
@@ -514,7 +527,9 @@ void fb_mono_draw_text_color(const struct fb_mono *fb, int x, int y, const char 
 			}
 		}
 		if ((uint8_t)*text >= font->first && (uint8_t)*text <= font->last) {
-			x += font->glyph[(uint8_t)*text - font->first].xAdvance;
+			const GFXglyph *glyph = &font->glyph[(uint8_t)*text - font->first];
+
+			x += glyph_advance(glyph, *text);
 		}
 		text++;
 	}

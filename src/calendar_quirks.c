@@ -4,7 +4,7 @@
 
 #include <zephyr/sys/printk.h>
 
-#define BIRTHDAY_CALENDAR_ENTITY "calendar.birthday"
+#define BIRTHDAY_CALENDAR_ENTITY "calendar.urodziny"
 
 static const char *first_birthday_name_word(const char *summary)
 {

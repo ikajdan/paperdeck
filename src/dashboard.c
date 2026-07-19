@@ -94,6 +94,11 @@ void clear_forecast(const char *placeholder)
 	set_forecast_placeholder(placeholder, placeholder_is_error(placeholder));
 }
 
+void clear_forecast_optional(const char *placeholder)
+{
+	set_forecast_placeholder(placeholder, false);
+}
+
 static void display_dashboard(void)
 {
 	int ret;

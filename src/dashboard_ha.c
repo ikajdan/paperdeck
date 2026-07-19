@@ -402,6 +402,28 @@ static bool json_copy_temperature_value(const char *from, char *out, size_t out_
 	return true;
 }
 
+static bool json_bool_value_is_true(const char *from, const char *key)
+{
+	const char *pos = strstr(from, key);
+	const char *value_start;
+
+	if (pos == NULL) {
+		return false;
+	}
+
+	value_start = strchr(pos + strlen(key), ':');
+	if (value_start == NULL) {
+		return false;
+	}
+	value_start++;
+
+	while (*value_start == ' ' || *value_start == '\t') {
+		value_start++;
+	}
+
+	return strncmp(value_start, "true", strlen("true")) == 0;
+}
+
 static void uppercase_ascii(char *text)
 {
 	for (; *text != '\0'; text++) {
@@ -947,10 +969,14 @@ void dashboard_fetch_today_info(void)
 		apply_ha_date_time_state(state);
 	}
 	if (!today_date_valid) {
+		LOG_WRN("HA date/time state unusable: entity=%s state=\"%s\"",
+			PAPERDECK_HA_DATE_TIME_ENTITY, state);
 		clear_today("UNAVAILABLE");
 		return;
 	}
 	today_available = true;
+	LOG_INF("HA date/time parsed: %s %s %s, next midnight in %u second(s)",
+		today_weekday, today_date, today_time, today_seconds_until_midnight);
 
 	fetch_ha_state_value(PAPERDECK_HA_NAMEDAYS_ENTITY, namedays, sizeof(namedays),
 			     0U);
@@ -1067,6 +1093,13 @@ static size_t parse_ha_weather_forecast(char *json)
 	return count;
 }
 
+static void set_weather_placeholder(void)
+{
+	snprintk(today_temperature, sizeof(today_temperature), "-- °C");
+	snprintk(today_condition, sizeof(today_condition), "WEATHER");
+	snprintk(today_weather_state, sizeof(today_weather_state), "cloudy");
+}
+
 void dashboard_fetch_weather_info(void)
 {
 	struct paperdeck_http_result result = {0};
@@ -1076,8 +1109,9 @@ void dashboard_fetch_weather_info(void)
 	char condition[sizeof(today_condition)];
 	char temperature[sizeof(today_temperature)];
 	size_t forecast_count;
-	bool weather_state_ok = false;
+	bool weather_state_available = false;
 	bool temperature_ok = false;
+	bool weather_restored = false;
 	int ret;
 
 	snprintk(path, sizeof(path), "/api/states/%s", PAPERDECK_HA_WEATHER_ENTITY);
@@ -1085,18 +1119,30 @@ void dashboard_fetch_weather_info(void)
 
 	ret = fetch_ha_path(path, ha_response_buf, sizeof(ha_response_buf), &result);
 	if (ret != 0 || result.status_code != 200U) {
-		LOG_WRN("HA weather fetch failed: ret=%d status=%u body=%.120s",
-			ret, result.status_code, ha_response_buf);
-		clear_today("UNAVAILABLE");
-		clear_forecast("UNAVAILABLE");
+		LOG_WRN("HA weather fetch failed: ret=%d status=%u bytes=%zu%s body=%.120s",
+			ret, result.status_code, result.body_len,
+			result.truncated ? " truncated" : "", ha_response_buf);
+		set_weather_placeholder();
+		clear_forecast_optional("UNAVAILABLE");
 		return;
 	}
+	LOG_INF("HA weather body bytes=%zu%s preview=%.96s",
+		result.body_len, result.truncated ? " truncated" : "",
+		ha_response_buf);
 
+	weather_restored = json_bool_value_is_true(ha_response_buf, "\"restored\"");
 	if (json_copy_string_value(ha_response_buf, "\"state\"", NULL,
 				   state, sizeof(state), 0U)) {
+		if (strcmp(state, "unavailable") == 0 || strcmp(state, "unknown") == 0) {
+			LOG_WRN("HA weather entity not live: entity=%s state=%s restored=%u",
+				PAPERDECK_HA_WEATHER_ENTITY, state, weather_restored);
+			set_weather_placeholder();
+			clear_forecast_optional("UNAVAILABLE");
+			return;
+		}
 		snprintk(today_weather_state, sizeof(today_weather_state), "%s",
 			 state);
-		weather_state_ok = true;
+		weather_state_available = true;
 		if (json_copy_string_value(ha_response_buf, "\"state\"", NULL,
 					   condition, sizeof(condition),
 					   WEATHER_CONDITION_DISPLAY_MAX)) {
@@ -1111,9 +1157,15 @@ void dashboard_fetch_weather_info(void)
 			 temperature);
 		temperature_ok = true;
 	}
-	if (!weather_state_ok || !temperature_ok) {
-		LOG_WRN("HA weather response missing state or temperature");
-		clear_today("UNAVAILABLE");
+	if (!weather_state_available || !temperature_ok) {
+		LOG_WRN("HA weather response missing state=%u temperature=%u body=%.160s",
+			weather_state_available, temperature_ok, ha_response_buf);
+		if (!weather_state_available) {
+			set_weather_placeholder();
+			clear_forecast_optional("UNAVAILABLE");
+			return;
+		}
+		snprintk(today_temperature, sizeof(today_temperature), "-- °C");
 	}
 
 	snprintk(payload, sizeof(payload),
@@ -1123,15 +1175,21 @@ void dashboard_fetch_weather_info(void)
 			   payload, ha_response_buf, sizeof(ha_response_buf),
 			   &result);
 	if (ret != 0 || result.status_code != 200U) {
-		LOG_WRN("HA forecast fetch failed: ret=%d status=%u body=%.120s",
-			ret, result.status_code, ha_response_buf);
-		clear_forecast("UNAVAILABLE");
+		LOG_WRN("HA forecast fetch failed: ret=%d status=%u bytes=%zu%s body=%.120s",
+			ret, result.status_code, result.body_len,
+			result.truncated ? " truncated" : "", ha_response_buf);
+		clear_forecast_optional("UNAVAILABLE");
 		return;
 	}
+	LOG_INF("HA forecast body bytes=%zu%s preview=%.96s",
+		result.body_len, result.truncated ? " truncated" : "",
+		ha_response_buf);
 
 	forecast_count = parse_ha_weather_forecast(ha_response_buf);
 	if (forecast_count < ARRAY_SIZE(forecast)) {
-		clear_forecast("UNAVAILABLE");
+		LOG_WRN("HA forecast parsed too few items: %zu/%zu body=%.160s",
+			forecast_count, ARRAY_SIZE(forecast), ha_response_buf);
+		clear_forecast_optional("UNAVAILABLE");
 		return;
 	}
 	forecast_available = true;

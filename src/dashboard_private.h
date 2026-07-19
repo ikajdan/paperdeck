@@ -23,7 +23,7 @@
 #define FORECAST_Y 258
 #define FORECAST_W 356
 #define FORECAST_H 198
-#define HA_RESPONSE_BUF_SIZE 4096
+#define HA_RESPONSE_BUF_SIZE 8192
 #define HA_PATH_BUF_SIZE 256
 #define HA_AUTH_HEADER_SIZE 256
 #define HA_CALENDAR_ENTITY_BUF_SIZE 64
@@ -79,6 +79,7 @@ extern uint32_t today_seconds_until_midnight;
 void clear_agenda(const char *placeholder);
 void clear_today(const char *placeholder);
 void clear_forecast(const char *placeholder);
+void clear_forecast_optional(const char *placeholder);
 
 void dashboard_fetch_calendar_events(void);
 void dashboard_fetch_today_info(void);

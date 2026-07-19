@@ -10,9 +10,9 @@ cd /path/to/zephyrproject
 west build \
   -d build/paperdeck \
   -b xiao_esp32c3/esp32c3 \
-  paperdeck \
-  -- -DUSER_CACHE_DIR=/tmp/zephyr-cache \
-     -DEXTRA_CONF_FILE=paperdeck/prj.local.conf
+  paperdeck -- \
+    -DUSER_CACHE_DIR=/tmp/zephyr-cache \
+    -DEXTRA_CONF_FILE=prj.local.conf
 ```
 
 ## Flash
